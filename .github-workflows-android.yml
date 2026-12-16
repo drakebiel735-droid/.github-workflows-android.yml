@@ -1,0 +1,74 @@
+name: Gerar APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gerar o APK
+        run: |
+          for z in *.zip; do [ -f "$z" ] && unzip -oq "$z" -d jogo; done
+          F=$(find . -name project.godot | head -n 1)
+          test -n "$F" || { echo "project.godot não encontrado"; exit 1; }
+          P=$(realpath "$(dirname "$F")")
+
+          U=https://github.com/godotengine/godot/releases/download/4.3-stable
+          wget -q $U/Godot_v4.3-stable_linux.x86_64.zip $U/Godot_v4.3-stable_export_templates.tpz
+          unzip -q Godot_v4.3-stable_linux.x86_64.zip
+          T=$HOME/.local/share/godot/export_templates/4.3.stable
+          mkdir -p $T $HOME/.config/godot saida
+          unzip -q Godot_v4.3-stable_export_templates.tpz
+          mv templates/* $T/
+          G=$PWD/Godot_v4.3-stable_linux.x86_64
+
+          keytool -genkeypair -keystore $HOME/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Debug"
+
+          cat > $HOME/.config/godot/editor_settings-4.3.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
+          cat > "$P/export_presets.cfg" <<EOF
+          [preset.0]
+
+          name="Android"
+          platform="Android"
+          runnable=true
+          export_filter="all_resources"
+          include_filter="*.json"
+          exclude_filter="tools/*"
+          export_path=""
+
+          [preset.0.options]
+
+          architectures/armeabi-v7a=true
+          architectures/arm64-v8a=true
+          package/unique_name="com.meujogo.mitodasneves"
+          package/name="O Mito das Neves"
+          screen/immersive_mode=true
+          EOF
+
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/debug.keystore
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          $G --headless --path "$P" --import
+          $G --headless --path "$P" --export-debug Android "$PWD/saida/jogo.apk"
+          test -f saida/jogo.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: saida/jogo.apk
