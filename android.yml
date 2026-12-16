@@ -1,0 +1,84 @@
+name: Gerar APK
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  GODOT: "4.3"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Abrir o zip do jogo
+        run: |
+          for z in *.zip; do [ -f "$z" ] && unzip -oq "$z" -d jogo; done
+          P=$(find . -name project.godot | head -n 1)
+          test -n "$P" || { echo "project.godot não encontrado"; exit 1; }
+          echo "PROJ=$(realpath "$(dirname "$P")")" >> "$GITHUB_ENV"
+
+      - name: Baixar o Godot
+        run: |
+          U=https://github.com/godotengine/godot/releases/download/$GODOT-stable
+          wget -q $U/Godot_v$GODOT-stable_linux.x86_64.zip $U/Godot_v$GODOT-stable_export_templates.tpz
+          unzip -q Godot_v$GODOT-stable_linux.x86_64.zip
+          sudo mv Godot_v$GODOT-stable_linux.x86_64 /usr/local/bin/godot
+          T=$HOME/.local/share/godot/export_templates/$GODOT.stable
+          mkdir -p $T
+          unzip -q Godot_v$GODOT-stable_export_templates.tpz
+          mv templates/* $T/
+
+      - name: Configurar o Android
+        run: |
+          echo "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" | base64 -d > $HOME/debug.keystore
+          mkdir -p $HOME/.config/godot
+          cat > $HOME/.config/godot/editor_settings-4.3.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          cat > "$PROJ/export_presets.cfg" <<EOF
+          [preset.0]
+
+          name="Android"
+          platform="Android"
+          runnable=true
+          export_filter="all_resources"
+          include_filter="*.json"
+          exclude_filter="tools/*"
+          export_path=""
+
+          [preset.0.options]
+
+          architectures/armeabi-v7a=true
+          architectures/arm64-v8a=true
+          package/unique_name="com.meujogo.mitodasneves"
+          package/name="O Mito das Neves"
+          screen/immersive_mode=true
+          EOF
+
+      - name: Exportar o APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p saida
+          godot --headless --path "$PROJ" --import
+          godot --headless --path "$PROJ" --export-debug Android "$PWD/saida/mito-das-neves.apk"
+          test -f saida/mito-das-neves.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mito-das-neves-apk
+          path: saida/*.apk
